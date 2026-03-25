@@ -1,12 +1,12 @@
-# 全栈用户管理系统
+# NestJS + React 全栈用户管理系统
 
-NestJS + React 全栈用户管理系统
+一个完整的全栈用户管理系统，包含 NestJS 后端 API 和 React 前端界面。
 
 ## 项目结构
 
 ```
 project/
-├── backend/          # NestJS 后端
+├── backend/          # NestJS 后端 (端口: 3001)
 │   ├── src/
 │   │   ├── main.ts
 │   │   ├── app.module.ts
@@ -14,187 +14,179 @@ project/
 │   │       ├── users.module.ts
 │   │       ├── users.controller.ts
 │   │       ├── users.service.ts
-│   │       ├── user.interface.ts
+│   │       ├── entities/
+│   │       │   └── user.entity.ts
 │   │       └── dto/
 │   │           ├── create-user.dto.ts
 │   │           └── update-user.dto.ts
 │   └── package.json
-└── frontend/         # React 前端
+└── frontend/         # React 前端 (端口: 5173)
     ├── src/
     │   ├── main.tsx
     │   ├── App.tsx
+    │   ├── api/
+    │   │   └── userApi.ts
+    │   ├── context/
+    │   │   └── UserContext.tsx
     │   ├── components/
     │   │   ├── UserList.tsx
+    │   │   ├── UserCard.tsx
     │   │   ├── UserForm.tsx
-    │   │   └── UserDetail.tsx
-    │   ├── services/
-    │   │   └── api.ts
-    │   └── types/
-    │       └── index.ts
+    │   │   ├── UserDetail.tsx
+    │   │   ├── ConfirmDialog.tsx
+    │   │   └── LoadingSpinner.tsx
+    │   ├── types/
+    │   │   └── user.ts
+    │   └── styles/
+    │       └── index.css
     └── package.json
 ```
 
-## 技术栈
+## 快速开始
 
-### 后端
-- **框架**: NestJS 11.x
-- **语言**: TypeScript
-- **验证**: class-validator + class-transformer
-- **CORS**: 内置跨域支持
-- **数据存储**: 内存数组（预加载3条测试数据）
+### 环境要求
 
-### 前端
-- **框架**: React 18.x
-- **语言**: TypeScript
-- **构建工具**: Vite 8.x
-- **路由**: React Router v6
-- **HTTP 客户端**: Axios
-- **样式**: Tailwind CSS 4.0
-- **响应式设计**: 支持移动端
+- Node.js >= 14.0.0
+- npm 或 yarn
 
-## 安装和启动
-
-### 后端启动
+### 安装依赖
 
 ```bash
-cd backend
-
-# 安装依赖
+# 安装后端依赖
+cd project/backend
 npm install
 
-# 构建
-npm run build
-
-# 启动开发服务器
-npm run start:dev
-
-# 或生产模式启动
-npm run start
+# 安装前端依赖
+cd ../frontend
+npm install
 ```
 
-后端服务启动在: http://localhost:3001
+### 启动项目
 
-### 前端启动
+**方式一：分别启动（推荐开发时使用）**
 
 ```bash
-cd frontend
+# 终端 1 - 启动后端
+cd project/backend
+npm run start:dev
 
-# 安装依赖
-npm install
-
-# 构建
-npm run build
-
-# 启动开发服务器
+# 终端 2 - 启动前端
+cd project/frontend
 npm run dev
 ```
 
-前端服务启动在: http://localhost:5173
+**方式二：生产模式**
+
+```bash
+# 后端
+cd project/backend
+npm run build
+npm run start:prod
+
+# 前端
+cd project/frontend
+npm run build
+npm run preview
+```
+
+### 访问地址
+
+- 前端界面: http://localhost:5173
+- 后端 API: http://localhost:3001
 
 ## API 文档
 
 ### 用户管理 API
 
-| 方法 | 路径 | 功能 | 请求体 | 响应 |
-|------|------|------|--------|------|
-| GET | `/users` | 获取所有用户列表 | - | User[] |
-| GET | `/users/:id` | 获取单个用户详情 | - | User |
-| POST | `/users` | 创建新用户 | CreateUserDto | User |
-| PUT | `/users/:id` | 更新用户信息 | UpdateUserDto | User |
-| DELETE | `/users/:id` | 删除用户 | - | - |
+| 方法 | 路径 | 功能 | 请求体 |
+|------|------|------|--------|
+| GET | `/users` | 获取所有用户列表 | - |
+| GET | `/users/:id` | 获取单个用户详情 | - |
+| POST | `/users` | 创建新用户 | `{ name, email, age? }` |
+| PUT | `/users/:id` | 更新用户信息 | `{ name?, email?, age? }` |
+| DELETE | `/users/:id` | 删除用户 | - |
 
 ### 数据模型
 
-**User 对象**:
 ```typescript
-{
-  id: number;           // 用户ID
-  name: string;         // 姓名
-  email: string;        // 邮箱
-  age?: number;         // 年龄（可选）
-  createdAt: Date;      // 创建时间
-  updatedAt: Date;      // 更新时间
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  age?: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 ```
 
-**CreateUserDto**:
-```typescript
-{
-  name: string;         // 必填，至少2个字符
-  email: string;        // 必填，邮箱格式
-  age?: number;         // 可选，1-150之间
-}
+### 请求示例
+
+**创建用户**
+```bash
+curl -X POST http://localhost:3001/users \
+  -H "Content-Type: application/json" \
+  -d '{"name": "测试用户", "email": "test@example.com", "age": 25}'
 ```
 
-**UpdateUserDto**:
-```typescript
-{
-  name?: string;        // 可选
-  email?: string;       // 可选
-  age?: number;         // 可选
-}
+**更新用户**
+```bash
+curl -X PUT http://localhost:3001/users/1 \
+  -H "Content-Type: application/json" \
+  -d '{"name": "更新后的名字"}'
 ```
 
-## 前端功能
+**删除用户**
+```bash
+curl -X DELETE http://localhost:3001/users/1
+```
 
-1. **用户列表页** (`/`)
-   - 显示所有用户卡片
-   - 支持新增、编辑、删除操作
-   - 响应式网格布局
-   - 加载状态显示
+## 功能特性
 
-2. **用户详情页** (`/users/:id`)
-   - 显示用户完整信息
-   - 支持编辑和删除操作
-   - 格式化时间显示
-
-3. **创建/编辑用户**
-   - 弹窗表单
-   - 前端表单验证
-   - 姓名必填（至少2字符）
-   - 邮箱必填（格式验证）
-   - 年龄可选（1-150岁）
-   - 提交按钮加载状态
-
-4. **删除确认**
-   - 删除操作前显示确认对话框
-   - 防止误操作
-
-5. **404页面**
-   - 无效路由显示友好提示
-
-## 测试数据
-
-应用启动时自动加载3条测试数据：
-
-1. 张三 - zhangsan@example.com (28岁)
-2. 李四 - lisi@example.com (32岁)
-3. 王五 - wangwu@example.com (25岁)
-
-## 项目特点
-
-### 后端架构
-- ✅ 模块化架构（Module、Controller、Service）
-- ✅ DTO 验证（class-validator）
-- ✅ 全局异常处理
-- ✅ CORS 跨域配置
-- ✅ TypeScript 类型安全
+### 后端特性
 - ✅ RESTful API 设计
+- ✅ DTO 验证 (class-validator)
+- ✅ 异常处理 (NestJS 内置异常)
+- ✅ CORS 跨域支持
+- ✅ TypeScript 类型安全
+- ✅ 内存数据存储（预置 3 条测试数据）
 
-### 前端架构
-- ✅ 函数组件 + React Hooks
-- ✅ TypeScript 强类型
+### 前端特性
+- ✅ React 18 + TypeScript
 - ✅ React Router v6 路由管理
-- ✅ Axios API 封装
-- ✅ 响应式设计（Tailwind CSS）
-- ✅ 表单验证和反馈
-- ✅ 组件化设计（可复用）
-- ✅ 友好的用户交互体验
+- ✅ Context API 状态管理
+- ✅ 响应式设计（支持移动端）
+- ✅ 表单验证
+- ✅ 加载状态和错误提示
+- ✅ 删除确认对话框
+- ✅ 用户搜索功能
 
-## 开发说明
+## 技术栈
 
-- 后端使用内存存储，重启服务数据重置
-- 前端开发服务器支持热更新
-- 所有 API 调用都有错误处理
-- 表单验证前后端双重保障
-- UI 设计遵循现代化风格
+### 后端
+- NestJS 10
+- class-validator
+- class-transformer
+- TypeScript 5
+
+### 前端
+- React 18
+- React Router v6
+- Vite 5
+- TypeScript 5
+- 纯 CSS（无 UI 框架）
+
+## 预置测试数据
+
+系统启动时会自动加载以下测试用户：
+
+| ID | 姓名 | 邮箱 | 年龄 |
+|----|------|------|------|
+| 1 | 张三 | zhangsan@example.com | 25 |
+| 2 | 李四 | lisi@example.com | 30 |
+| 3 | 王五 | wangwu@example.com | 28 |
+
+## 注意事项
+
+1. 后端使用内存存储数据，重启后数据会重置
+2. 前端开发服务器已配置代理，可直接访问后端 API
+3. 生产环境建议使用真实数据库替代内存存储

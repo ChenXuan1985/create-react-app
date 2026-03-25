@@ -1,193 +1,171 @@
 import { useState, useEffect } from 'react';
-import type { User, CreateUserDto, UpdateUserDto, FormErrors } from '../types';
-import { userApi } from '../services/api';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useUserContext } from '../context/UserContext';
+import { CreateUserDto, UpdateUserDto } from '../types/user';
 
-interface UserFormProps {
-  user?: User | null;
-  onSuccess: () => void;
-  onCancel: () => void;
+interface FormErrors {
+  name?: string;
+  email?: string;
+  age?: string;
 }
 
-const UserForm = ({ user, onSuccess, onCancel }: UserFormProps) => {
-  const [formData, setFormData] = useState<CreateUserDto | UpdateUserDto>({
+function UserForm() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { users, createUser, updateUser, loading, error } = useUserContext();
+  const isEdit = Boolean(id);
+
+  const [formData, setFormData] = useState<CreateUserDto>({
     name: '',
     email: '',
     age: undefined,
   });
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [loading, setLoading] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
 
   useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name,
-        email: user.email,
-        age: user.age,
-      });
+    if (isEdit && id) {
+      const user = users.find((u) => u.id === parseInt(id));
+      if (user) {
+        setFormData({
+          name: user.name,
+          email: user.email,
+          age: user.age,
+        });
+      }
     }
-  }, [user]);
+  }, [id, isEdit, users]);
 
   const validateForm = (): boolean => {
-    const newErrors: FormErrors = {};
+    const errors: FormErrors = {};
 
-    if (!formData.name?.trim()) {
-      newErrors.name = '请输入姓名';
-    } else if (formData.name.length < 2) {
-      newErrors.name = '姓名至少需要2个字符';
+    if (!formData.name.trim()) {
+      errors.name = '姓名不能为空';
+    } else if (formData.name.length < 2 || formData.name.length > 50) {
+      errors.name = '姓名长度应为 2-50 个字符';
     }
 
-    if (!formData.email?.trim()) {
-      newErrors.email = '请输入邮箱';
-    } else if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(formData.email)) {
-      newErrors.email = '请输入有效的邮箱格式';
+    if (!formData.email.trim()) {
+      errors.email = '邮箱不能为空';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errors.email = '邮箱格式不正确';
     }
 
-    if (formData.age !== undefined && formData.age !== null) {
-      const ageNum = Number(formData.age);
-      if (isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 1 || ageNum > 150) {
-        newErrors.age = '请输入有效的年龄 (1-150)';
+    if (formData.age !== undefined) {
+      if (formData.age < 0 || formData.age > 150) {
+        errors.age = '年龄应在 0-150 之间';
       }
     }
 
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target;
-    
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'number' ? (value ? parseInt(value) : undefined) : value,
-    }));
-
-    if (errors[name as keyof FormErrors]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: undefined,
-      }));
-    }
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitError(null);
 
-    if (!validateForm()) {
-      return;
-    }
-
-    setLoading(true);
+    if (!validateForm()) return;
 
     try {
-      if (user) {
-        await userApi.updateUser(user.id, formData);
+      if (isEdit && id) {
+        const updateData: UpdateUserDto = {};
+        if (formData.name) updateData.name = formData.name;
+        if (formData.email) updateData.email = formData.email;
+        if (formData.age !== undefined) updateData.age = formData.age;
+        await updateUser(parseInt(id), updateData);
       } else {
-        await userApi.createUser(formData as CreateUserDto);
+        await createUser(formData);
       }
-      onSuccess();
-    } catch (err: any) {
-      const errorMessage = err.response?.data?.message || '保存失败，请稍后重试';
-      setSubmitError(errorMessage);
-      console.error(err);
-    } finally {
-      setLoading(false);
+      navigate('/');
+    } catch {
+      // Error is handled by context
     }
   };
 
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: name === 'age' ? (value ? parseInt(value) : undefined) : value,
+    }));
+    setFormErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {submitError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-          {submitError}
-        </div>
-      )}
+    <div className="form-container">
+      <h2 className="form-title">{isEdit ? '编辑用户' : '创建用户'}</h2>
 
-      <div>
-        <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
-          姓名 <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          id="name"
-          name="name"
-          value={formData.name || ''}
-          onChange={handleChange}
-          placeholder="请输入姓名"
-          className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors ${errors.name ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-primary'}`}
-        />
-        {errors.name && (
-          <p className="mt-2 text-sm text-red-500 flex items-center gap-1">
-            <span>⚠</span> {errors.name}
-          </p>
-        )}
-      </div>
+      {error && <div className="error-message">{error}</div>}
 
-      <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-          邮箱 <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          value={formData.email || ''}
-          onChange={handleChange}
-          placeholder="请输入邮箱"
-          className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors ${errors.email ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-primary'}`}
-        />
-        {errors.email && (
-          <p className="mt-2 text-sm text-red-500 flex items-center gap-1">
-            <span>⚠</span> {errors.email}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <label htmlFor="age" className="block text-sm font-medium text-gray-700 mb-2">
-          年龄 <span className="text-gray-400 text-xs">(可选)</span>
-        </label>
-        <input
-          type="number"
-          id="age"
-          name="age"
-          value={formData.age || ''}
-          onChange={handleChange}
-          placeholder="请输入年龄"
-          min="1"
-          max="150"
-          className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 transition-colors ${errors.age ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-primary'}`}
-        />
-        {errors.age && (
-          <p className="mt-2 text-sm text-red-500 flex items-center gap-1">
-            <span>⚠</span> {errors.age}
-          </p>
-        )}
-      </div>
-
-      <div className="flex gap-3 pt-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={loading}
-          className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          取消
-        </button>
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex-1 px-4 py-3 bg-primary hover:bg-primary-dark text-white rounded-lg font-medium transition-colors shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          {loading && (
-            <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+      <form onSubmit={handleSubmit} className="user-form">
+        <div className="form-group">
+          <label htmlFor="name">姓名 *</label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
+            className={formErrors.name ? 'input-error' : ''}
+            placeholder="请输入姓名"
+          />
+          {formErrors.name && (
+            <span className="error-text">{formErrors.name}</span>
           )}
-          {loading ? '保存中...' : user ? '更新' : '创建'}
-        </button>
-      </div>
-    </form>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="email">邮箱 *</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            className={formErrors.email ? 'input-error' : ''}
+            placeholder="请输入邮箱"
+          />
+          {formErrors.email && (
+            <span className="error-text">{formErrors.email}</span>
+          )}
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="age">年龄</label>
+          <input
+            type="number"
+            id="age"
+            name="age"
+            value={formData.age ?? ''}
+            onChange={handleChange}
+            className={formErrors.age ? 'input-error' : ''}
+            placeholder="请输入年龄"
+            min="0"
+            max="150"
+          />
+          {formErrors.age && (
+            <span className="error-text">{formErrors.age}</span>
+          )}
+        </div>
+
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/')}
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={loading}
+          >
+            {loading ? '提交中...' : isEdit ? '更新' : '创建'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
-};
+}
 
 export default UserForm;
